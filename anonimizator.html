@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Anonimizator PDF</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            padding: 40px;
+        }
+        h1 { text-align: center; color: #333; margin-bottom: 10px; }
+        .subtitle { text-align: center; color: #666; margin-bottom: 30px; }
+        .info-box {
+            background: #e3f2fd;
+            border-left: 4px solid #2196f3;
+            padding: 20px;
+            margin-bottom: 30px;
+            border-radius: 8px;
+        }
+        .info-box h3 { color: #1976d2; margin-bottom: 10px; }
+        .info-box ul { list-style: none; color: #555; }
+        .info-box li { padding: 5px 0; }
+        .upload-area {
+            border: 3px dashed #ddd;
+            border-radius: 15px;
+            padding: 60px 20px;
+            text-align: center;
+            cursor: pointer;
+            margin-bottom: 20px;
+            transition: all 0.3s;
+        }
+        .upload-area:hover { border-color: #667eea; background: #f8f9ff; }
+        .upload-icon { font-size: 4em; margin-bottom: 20px; }
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.1em;
+            border-radius: 50px;
+            cursor: pointer;
+            margin: 10px 5px;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+        .btn:hover:not(:disabled) { 
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        .btn:disabled { background: #ccc; cursor: not-allowed; transform: none; }
+        .btn-success { background: linear-gradient(135deg, #28a745 0%, #20c997 100%); }
+        .btn-secondary { background: linear-gradient(135deg, #6c757d 0%, #5a6268 100%); }
+        .message {
+            padding: 15px 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            display: none;
+            border-left: 4px solid;
+        }
+        .message.show { display: block; }
+        .message.success { background: #d4edda; color: #155724; border-color: #28a745; }
+        .message.error { background: #f8d7da; color: #721c24; border-color: #dc3545; }
+        .message.info { background: #d1ecf1; color: #0c5460; border-color: #17a2b8; }
+        .preview {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            display: none;
+        }
+        .preview.show { display: block; }
+        .preview h3 { margin-bottom: 15px; color: #333; }
+        .pdf-viewer {
+            width: 100%;
+            height: 600px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            background: #fff;
+        }
+        .file-info { 
+            margin: 20px 0; 
+            padding: 20px; 
+            background: #f8f9fa; 
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+            display: none;
+        }
+        .file-info.show { display: block; }
+        .controls { text-align: center; margin: 20px 0; }
+        .footer {
+            text-align: center;
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 2px solid #eee;
+            color: #666;
+        }
+        .progress {
+            background: #f0f0f0;
+            border-radius: 10px;
+            height: 30px;
+            margin: 20px 0;
+            overflow: hidden;
+            display: none;
+        }
+        .progress.show { display: block; }
+        .progress-bar {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            height: 100%;
+            width: 0%;
+            transition: width 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🛡️ Anonimizator PDF</h1>
+        <p class="subtitle">Bezpieczna anonimizacja danych osobowych</p>
+        
+        <div class="info-box">
+            <h3>Program anonimizuje:</h3>
+            <ul>
+                <li>✓ Numery PESEL (11 cyfr) → ***********</li>
+                <li>✓ Numery dowodow osobistych (ABC123456) → ***000000</li>
+                <li>✓ Imiona i nazwiska (np. Kowalski → K********)</li>
+            </ul>
+        </div>
+
+        <div class="upload-area" id="uploadArea">
+            <div class="upload-icon">📄</div>
+            <h2>Wybierz plik PDF</h2>
+            <p>Kliknij tutaj aby wybrac plik</p>
+            <input type="file" id="fileInput" accept=".pdf" style="display: none;">
+        </div>
+
+        <div id="fileInfo" class="file-info"></div>
+
+        <div class="controls">
+            <button id="btnProcess" class="btn" style="display: none;">Anonimizuj dokument</button>
+            <button id="btnReset" class="btn btn-secondary" style="display: none;">Wybierz inny plik</button>
+        </div>
+
+        <div id="progress" class="progress">
+            <div id="progressBar" class="progress-bar">0%</div>
+        </div>
+
+        <div id="message" class="message"></div>
+
+        <div id="preview" class="preview">
+            <h3>Podglad zanonimizowanego PDF:</h3>
+            <iframe id="pdfViewer" class="pdf-viewer"></iframe>
+            <div class="controls" style="margin-top: 20px;">
+                <button id="btnDownload" class="btn btn-success">Pobierz zanonimizowany PDF</button>
+            </div>
+        </div>
+
+        <div class="footer">
+            <p><strong>🔒 100% Bezpieczne i Prywatne</strong></p>
+            <p>Wszystkie operacje wykonywane lokalnie w przegladarce</p>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script>
+        if (typeof pdfjsLib !== 'undefined') {
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+        
+        var app = {
+            file: null,
+            anonymizedPdfBlob: null,
+            
+            init: function() {
+                var self = this;
+                var fileInput = document.getElementById('fileInput');
+                var uploadArea = document.getElementById('uploadArea');
+                
+                uploadArea.onclick = function() {
+                    fileInput.click();
+                };
+                
+                fileInput.onchange = function(e) {
+                    if (e.target.files.length > 0) {
+                        self.handleFile(e.target.files[0]);
+                    }
+                };
+                
+                document.getElementById('btnProcess').onclick = function() {
+                    self.processFile();
+                };
+                
+                document.getElementById('btnReset').onclick = function() {
+                    self.reset();
+                };
+                
+                document.getElementById('btnDownload').onclick = function() {
+                    self.downloadPDF();
+                };
+            },
+            
+            handleFile: function(file) {
+                if (!file) return;
+                
+                if (file.type !== 'application/pdf') {
+                    this.showMessage('Prosze wybrac plik PDF', 'error');
+                    return;
+                }
+                
+                this.file = file;
+                var fileInfo = document.getElementById('fileInfo');
+                fileInfo.innerHTML = '<strong>Wybrany plik:</strong> ' + file.name + 
+                    '<br><strong>Rozmiar:</strong> ' + (file.size / 1024).toFixed(2) + ' KB';
+                fileInfo.className = 'file-info show';
+                
+                document.getElementById('btnProcess').style.display = 'inline-block';
+                document.getElementById('btnReset').style.display = 'inline-block';
+                document.getElementById('preview').className = 'preview';
+                document.getElementById('message').className = 'message';
+            },
+            
+            anonymizeText: function(text) {
+                var result = text;
+                result = result.replace(/\b\d{11}\b/g, '***********');
+                result = result.replace(/\b[A-Z]{3}\s?\d{6}\b/gi, '***000000');
+                result = result.replace(/\b([A-ZCAELNOSZZ][a-zcaelnoszz]{2,20})\b/g, function(match) {
+                    if (match.length < 3) return match;
+                    var stars = '';
+                    for (var i = 0; i < Math.min(match.length - 1, 8); i++) {
+                        stars += '*';
+                    }
+                    return match[0] + stars;
+                });
+                return result;
+            },
+            
+            updateProgress: function(percent) {
+                var progressDiv = document.getElementById('progress');
+                var progressBar = document.getElementById('progressBar');
+                progressDiv.className = 'progress show';
+                progressBar.style.width = percent + '%';
+                progressBar.textContent = percent + '%';
+            },
+            
+            processFile: function() {
+                var self = this;
+                if (!this.file) return;
+                
+                if (typeof pdfjsLib === 'undefined' || typeof window.jspdf === 'undefined') {
+                    this.showMessage('Biblioteki nie sa zaladowane. Sprawdz polaczenie z internetem i odswiez strone.', 'error');
+                    return;
+                }
+                
+                this.showMessage('Przetwarzanie PDF... Prosze czekac.', 'info');
+                document.getElementById('btnProcess').disabled = true;
+                this.updateProgress(0);
+                
+                var reader = new FileReader();
+                reader.onload = function(e) {
+                    var typedarray = new Uint8Array(e.target.result);
+                    
+                    self.updateProgress(20);
+                    
+                    pdfjsLib.getDocument(typedarray).promise.then(function(pdf) {
+                        self.updateProgress(30);
+                        
+                        var numPages = pdf.numPages;
+                        var textPromises = [];
+                        
+                        for (var i = 1; i <= numPages; i++) {
+                            textPromises.push(
+                                pdf.getPage(i).then(function(page) {
+                                    return page.getTextContent().then(function(textContent) {
+                                        var pageText = textContent.items.map(function(item) {
+                                            return item.str;
+                                        }).join(' ');
+                                        return pageText;
+                                    });
+                                })
+                            );
+                        }
+                        
+                        Promise.all(textPromises).then(function(pagesText) {
+                            self.updateProgress(60);
+                            
+                            var allText = pagesText.join('\n\n');
+                            
+                            if (allText.trim().length < 10) {
+                                self.showMessage('UWAGA: PDF wydaje sie byc pusty lub jest to zeskanowany obraz. Nie mozna wydobyc tekstu.', 'error');
+                                document.getElementById('btnProcess').disabled = false;
+                                document.getElementById('progress').className = 'progress';
+                                return;
+                            }
+                            
+                            var anonymizedText = self.anonymizeText(allText);
+                            
+                            self.updateProgress(80);
+                            
+                            var jsPDF = window.jspdf.jsPDF;
+                            var doc = new jsPDF();
+                            
+                            doc.setFontSize(11);
+                            var lines = doc.splitTextToSize(anonymizedText, 180);
+                            
+                            var y = 20;
+                            var lineHeight = 7;
+                            var pageHeight = 280;
+                            
+                            for (var i = 0; i < lines.length; i++) {
+                                if (y > pageHeight) {
+                                    doc.addPage();
+                                    y = 20;
+                                }
+                                doc.text(lines[i], 15, y);
+                                y += lineHeight;
+                            }
+                            
+                            self.anonymizedPdfBlob = doc.output('blob');
+                            
+                            var pdfUrl = URL.createObjectURL(self.anonymizedPdfBlob);
+                            document.getElementById('pdfViewer').src = pdfUrl;
+                            
+                            self.updateProgress(100);
+                            
+                            setTimeout(function() {
+                                document.getElementById('progress').className = 'progress';
+                                self.showMessage('Sukces! Dokument zostal zanonimizowany. Mozesz zobaczyc podglad ponizej.', 'success');
+                                document.getElementById('preview').className = 'preview show';
+                                document.getElementById('btnProcess').disabled = false;
+                            }, 500);
+                            
+                        }).catch(function(error) {
+                            self.showMessage('Blad podczas odczytu tekstu z PDF: ' + error.message, 'error');
+                            document.getElementById('btnProcess').disabled = false;
+                            document.getElementById('progress').className = 'progress';
+                        });
+                        
+                    }).catch(function(error) {
+                        self.showMessage('Blad podczas ladowania PDF: ' + error.message, 'error');
+                        document.getElementById('btnProcess').disabled = false;
+                        document.getElementById('progress').className = 'progress';
+                    });
+                };
+                
+                reader.onerror = function() {
+                    self.showMessage('Blad podczas odczytu pliku', 'error');
+                    document.getElementById('btnProcess').disabled = false;
+                    document.getElementById('progress').className = 'progress';
+                };
+                
+                reader.readAsArrayBuffer(this.file);
+            },
+            
+            downloadPDF: function() {
+                if (!this.anonymizedPdfBlob) {
+                    this.showMessage('Brak zanonimizowanego pliku do pobrania', 'error');
+                    return;
+                }
+                
+                var url = URL.createObjectURL(this.anonymizedPdfBlob);
+                var a = document.createElement('a');
+                a.href = url;
+                a.download = 'anonimizowany_' + this.file.name;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                
+                this.showMessage('Plik zostal pobrany!', 'success');
+            },
+            
+            showMessage: function(text, type) {
+                var msg = document.getElementById('message');
+                msg.textContent = text;
+                msg.className = 'message show ' + type;
+            },
+            
+            reset: function() {
+                this.file = null;
+                this.anonymizedPdfBlob = null;
+                
+                document.getElementById('fileInput').value = '';
+                document.getElementById('fileInfo').className = 'file-info';
+                document.getElementById('btnProcess').style.display = 'none';
+                document.getElementById('btnReset').style.display = 'none';
+                document.getElementById('preview').className = 'preview';
+                document.getElementById('message').className = 'message';
+                document.getElementById('progress').className = 'progress';
+                document.getElementById('pdfViewer').src = '';
+            }
+        };
+        
+        window.onload = function() {
+            app.init();
+        };
+    </script>
+</body>
+</html>
